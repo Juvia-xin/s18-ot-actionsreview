@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+data/reports/*
+!data/reports/.gitkeep
+server.log
+server.err
+.env

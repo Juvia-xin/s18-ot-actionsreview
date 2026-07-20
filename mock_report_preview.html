@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>阶段分析报告 - 逆水寒 | #逆水寒首曝</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0f1117;color:#e1e4e8;line-height:1.6}
+.container{max-width:1200px;margin:0 auto;padding:24px}
+.header{text-align:center;padding:40px 0;border-bottom:1px solid #21262d;margin-bottom:24px}
+.header h1{font-size:24px;color:#f0f6fc;margin-bottom:6px}
+.header .sub{color:#8b949e;font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:24px}
+.metric-card{background:#161b22;border:1px solid #21262d;border-radius:8px;padding:20px}
+.metric-card .lbl{color:#8b949e;font-size:12px;margin-bottom:4px}
+.metric-card .val{color:#58a6ff;font-size:28px;font-weight:bold;display:block}
+.metric-card .unit{color:#8b949e;font-size:13px;margin-left:4px}
+.metric-card .subnote{color:#8b949e;font-size:11px;margin-top:4px}
+.section{background:#161b22;border:1px solid #21262d;border-radius:8px;padding:24px;margin-bottom:20px}
+.section h2{color:#f0f6fc;font-size:17px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #21262d}
+.section h3{color:#f0f6fc;font-size:14px;margin:16px 0 8px}
+.section h4{font-size:13px;margin:16px 0 8px}
+.keyword-tag{display:inline-block;background:#1f6feb22;color:#58a6ff;border:1px solid #1f6feb44;border-radius:12px;padding:4px 14px;margin:4px;font-size:13px}
+.keyword-tag .count{color:#8b949e;margin-left:4px;font-size:11px}
+.keyword-tag.official{background:#23863622;color:#3fb950;border-color:#23863644}
+.keyword-tag.player{background:#9e6a0322;color:#d29922;border-color:#9e6a0344}
+.keyword-tag.missed{background:#da363322;color:#f85149;border-color:#da363344}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 12px;font-size:13px}
+th{color:#8b949e;font-weight:500;border-bottom:1px solid #21262d}
+td{border-bottom:1px solid #0d1117}
+tr:hover td{background:#1c2128}
+a{color:#58a6ff;text-decoration:none}
+.platform-badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;margin-right:4px}
+.platform-badge.bilibili{background:#fb729922;color:#fb7299}
+.platform-badge.douyin{background:#ff005022;color:#ff0050}
+.bar{display:inline-block;height:8px;border-radius:4px;background:#21262d;min-width:120px;margin:0 8px;vertical-align:middle}
+.bar-fill{height:100%;border-radius:4px}
+.bar-fill.high{background:#3fb950}
+.bar-fill.mid{background:#d29922}
+.bar-fill.low{background:#f85149}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- ===== 模拟输入区 ===== -->
+<div style="background:#161b22;border:1px solid #1f6feb44;border-radius:12px;padding:24px;margin-bottom:24px">
+<h2 style="font-size:16px;color:#f0f6fc;margin-bottom:16px">新建分析（预览用，实际为交互表单）</h2>
+<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+<div style="flex:1;min-width:160px"><label style="color:#8b949e;font-size:11px">游戏名称</label><input style="width:100%;padding:8px 12px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#f0f6fc;margin-top:4px" value="逆水寒" readonly></div>
+<div style="flex:1;min-width:200px"><label style="color:#8b949e;font-size:11px">阶段 Tag / 链接</label><input style="width:100%;padding:8px 12px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#f0f6fc;margin-top:4px" value="#逆水寒首曝" readonly></div>
+<div style="min-width:100px"><label style="color:#8b949e;font-size:11px">平台</label><select style="width:100%;padding:8px 12px;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#f0f6fc;margin-top:4px"><option>B站+抖音</option></select></div>
+<button style="padding:9px 24px;background:#238636;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer">开始分析</button>
+</div>
+</div>
+
+<!-- ===== 操作区 ===== -->
+<div style="display:flex;gap:12px;align-items:center;margin-bottom:16px">
+<button style="padding:10px 24px;background:#238636;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer">保存到共享历史</button>
+<button style="padding:8px 20px;background:transparent;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;font-size:13px;cursor:pointer">下载本地 HTML</button>
+</div>
+
+<!-- ===== 历史表 ===== -->
+<div style="background:#161b22;border:1px solid #21262d;border-radius:12px;padding:24px;margin-bottom:24px">
+<h2 style="font-size:16px;color:#f0f6fc;margin-bottom:16px">历史分析报告（仅显示已保存的报告）</h2>
+<table style="width:100%;border-collapse:collapse;font-size:13px">
+<tr style="color:#8b949e;border-bottom:1px solid #21262d"><th style="padding:10px 12px;text-align:left">时间</th><th style="padding:10px 12px;text-align:left">需求指令</th><th style="padding:10px 12px;text-align:left">报告链接</th></tr>
+<tr><td style="padding:10px 12px;border-bottom:1px solid #0d1117">2026-07-12 14:30</td><td style="padding:10px 12px;border-bottom:1px solid #0d1117">永劫无间 — #永劫无间二测</td><td style="padding:10px 12px;border-bottom:1px solid #0d1117"><a href="#">查看报告 →</a></td></tr>
+<tr><td style="padding:10px 12px;border-bottom:1px solid #0d1117">2026-06-28 09:15</td><td style="padding:10px 12px;border-bottom:1px solid #0d1117">代号56 — #代号56首曝CG</td><td style="padding:10px 12px;border-bottom:1px solid #0d1117"><a href="#">查看报告 →</a></td></tr>
+</table>
+</div>
+
+<!-- ===== 报告主体 ===== -->
+<div class="header">
+<h1>逆水寒 阶段分析报告</h1>
+<div class="sub">分析阶段: #逆水寒首曝 | 生成时间: 2026-07-17 12:30</div>
+</div>
+
+<div class="metrics">
+<div class="metric-card"><div class="lbl">总内容数</div><div class="val">13<span class="unit">条</span></div></div>
+<div class="metric-card"><div class="lbl">官方内容</div><div class="val">3<span class="unit">条</span></div></div>
+<div class="metric-card"><div class="lbl">KOL内容</div><div class="val">6<span class="unit">条</span></div><div class="subnote">确认 4 | 疑似水下 2</div></div>
+<div class="metric-card"><div class="lbl">玩家内容</div><div class="val">6<span class="unit">条</span></div></div>
+<div class="metric-card"><div class="lbl">KOL覆盖粉丝</div><div class="val" style="font-size:20px">1760万</div></div>
+<div class="metric-card"><div class="lbl">时间跨度</div><div class="val" style="font-size:16px">48h</div></div>
+</div>
+
+<!-- 官方 -->
+<div class="section">
+<h2>官方内容分析</h2>
+<p style="color:#8b949e;margin-bottom:12px">共 <strong>3</strong> 条 | 总曝光: <strong>519万</strong></p>
+<h3>核心信息点</h3><div style="margin-bottom:16px">
+<span class="keyword-tag official">首曝<span class="count">3</span></span><span class="keyword-tag official">逆水寒<span class="count">3</span></span><span class="keyword-tag official">江湖<span class="count">2</span></span><span class="keyword-tag official">会呼吸<span class="count">2</span></span><span class="keyword-tag official">实机<span class="count">1</span></span><span class="keyword-tag official">开放世界<span class="count">1</span></span><span class="keyword-tag official">双端互通<span class="count">1</span></span><span class="keyword-tag official">武侠<span class="count">1</span></span>
+</div>
+<h3>发布时间线</h3>
+<table><tr><th>时间</th><th>平台</th><th>内容</th><th>互动</th></tr>
+<tr><td>07-10 12:00</td><td><span class="platform-badge bilibili">B站</span></td><td><a href="#">逆水寒 · 首曝PV | 一幅会呼吸的江湖画卷</a></td><td>👁 250万 👍 18万</td></tr>
+<tr><td>07-10 14:00</td><td><span class="platform-badge douyin">抖音</span></td><td><a href="#">逆水寒首曝！预约现已开启</a></td><td>👁 180万 👍 12万</td></tr>
+<tr><td>07-12 12:00</td><td><span class="platform-badge bilibili">B站</span></td><td><a href="#">开发者日志：我们为什么要做会呼吸的江湖</a></td><td>👁 89万 👍 7.2万</td></tr>
+</table></div>
+
+<!-- KOL -->
+<div class="section">
+<h2>KOL内容分析</h2>
+<p style="color:#8b949e;margin-bottom:12px">共 <strong>6</strong> 条（确认 <strong style="color:#3fb950">4</strong> | 疑似水下 <strong style="color:#d29922">2</strong>）| 覆盖粉丝 <strong>1760万</strong> | 均播放 <strong>57.7万</strong></p>
+<h3>KOL关键词</h3><div style="margin-bottom:16px"><span class="keyword-tag">首曝<span class="count">6</span></span><span class="keyword-tag">逆水寒<span class="count">6</span></span><span class="keyword-tag">画质<span class="count">3</span></span><span class="keyword-tag">实机<span class="count">2</span></span><span class="keyword-tag">开放世界<span class="count">2</span></span></div>
+<h3>信息对齐度</h3><div style="margin-bottom:16px"><div class="bar" style="width:300px"><div class="bar-fill high" style="width:80%"></div></div><span style="margin-left:8px;font-weight:bold">80%</span><span style="color:#3fb950;font-size:12px;margin-left:8px">✅ 高度对齐</span></div>
+<h4 style="color:#3fb950">✅ 确认授意KOL（L1硬信号）4人（阈值: ≥8万粉 or ≥4万播放）</h4>
+<table><tr><th>#</th><th>作者</th><th style="color:#58a6ff">粉丝量</th><th style="color:#d29922">本条播放</th><th>互动</th><th>信号</th></tr>
+<tr><td>1</td><td><a href="#">美术鉴赏家</a></td><td style="color:#58a6ff">580万</td><td style="color:#d29922">92万</td><td>👍 7.6万 💬 1.8万</td><td style="color:#3fb950;font-size:11px">平台商业合作标识</td></tr>
+<tr><td>2</td><td><a href="#">游戏老司机</a></td><td style="color:#58a6ff">320万</td><td style="color:#d29922">68万</td><td>👍 4.5万 💬 1.2万</td><td style="color:#3fb950;font-size:11px">平台商业合作标识</td></tr>
+<tr><td>3</td><td><a href="#">资深游戏测评</a></td><td style="color:#58a6ff">150万</td><td style="color:#d29922">52万</td><td>👍 3.8万 💬 9500</td><td style="color:#3fb950;font-size:11px">内容含商单声明关键词</td></tr>
+<tr><td>4</td><td><a href="#">硬核游戏评测</a></td><td style="color:#58a6ff">220万</td><td style="color:#d29922">41万</td><td>👍 2.9万 💬 7200</td><td style="color:#3fb950;font-size:11px">平台商业合作标识</td></tr>
+</table>
+<h4 style="color:#d29922;margin-top:16px">🔍 疑似水下KOL（L2软信号）2人</h4>
+<table><tr><th>#</th><th>作者</th><th style="color:#58a6ff">粉丝量</th><th style="color:#d29922">本条播放</th><th>互动</th><th>信号</th></tr>
+<tr><td>1</td><td><a href="#">剧情解析君</a></td><td style="color:#58a6ff">350万</td><td style="color:#d29922">58万</td><td>👍 4.2万 💬 1.1万</td><td style="color:#d29922;font-size:11px">高粉、爆款、同步、话术重合</td></tr>
+<tr><td>2</td><td><a href="#">独立游戏猎人</a></td><td style="color:#58a6ff">180万</td><td style="color:#d29922">35万</td><td>👍 2.8万 💬 6500</td><td style="color:#d29922;font-size:11px">高粉、爆款、同步、话术重合</td></tr>
+</table>
+</div>
+
+<!-- 玩家 -->
+<div class="section">
+<h2>玩家舆论分析</h2>
+<p style="color:#8b949e;margin-bottom:12px">共 <strong>6</strong> 条玩家内容</p>
+<h3>热议关键词</h3><div style="margin-bottom:16px"><span class="keyword-tag player">逆水寒<span class="count">6</span></span><span class="keyword-tag player">首曝<span class="count">5</span></span><span class="keyword-tag player">期待<span class="count">2</span></span><span class="keyword-tag player">画质<span class="count">2</span></span><span class="keyword-tag player">氪金<span class="count">2</span></span></div>
+
+<h3>情感分析</h3>
+<div style="display:flex;gap:24px;margin-bottom:8px"><span style="color:#3fb950">正面: 2 (33%)</span><span style="color:#d29922">中性: 2 (33%)</span><span style="color:#f85149">负面: 2 (33%)</span></div>
+<div style="font-size:12px;margin:4px 0"><span style="color:#3fb950">正面高频词: </span><span class="keyword-tag official">期待(2)</span><span class="keyword-tag official">不错(1)</span><span class="keyword-tag official">支持(1)</span></div>
+<div style="font-size:12px;margin:4px 0"><span style="color:#f85149">负面高频词: </span><span class="keyword-tag missed">氪金(2)</span><span class="keyword-tag missed">诈骗(1)</span><span class="keyword-tag missed">担心(1)</span></div>
+
+<h3>关注偏差</h3>
+<div style="margin:4px 0"><span style="color:#f85149;font-size:12px">玩家热议但官方未覆盖:</span>
+<div><span class="keyword-tag missed">氪金<span class="count">2</span></span><span class="keyword-tag missed">诈骗<span class="count">1</span></span><span class="keyword-tag missed">肝<span class="count">1</span></span><span class="keyword-tag missed">播片<span class="count">1</span></span></div></div>
+<div style="margin:4px 0"><span style="color:#3fb950;font-size:12px">与官方信息一致:</span>
+<div><span class="keyword-tag official">首曝<span class="count">5</span></span><span class="keyword-tag official">画质<span class="count">2</span></span><span class="keyword-tag official">开放世界<span class="count">1</span></span><span class="keyword-tag official">武侠<span class="count">2</span></span></div></div>
+</div>
+
+<!-- ODCIE -->
+<div class="section">
+<h2>ODCIE 策略分析</h2>
+
+<h3 style="color:#58a6ff">O — 现象观察</h3>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px">
+<div><strong style="color:#c9d1d9;font-size:12px">官方动作</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">内容3条<br>核心信息: 首曝 逆水寒 江湖 会呼吸 实机<br>总曝光: 519万</div></div>
+<div><strong style="color:#c9d1d9;font-size:12px">KOL生态</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">确认4人 疑似2人<br>覆盖1760万粉丝<br>对齐度 80%</div></div>
+<div><strong style="color:#c9d1d9;font-size:12px">玩家反馈</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">内容6条<br>正面33% 负面33%<br>关注: 氪金 诈骗 肝 播片</div></div>
+</div>
+
+<h3 style="color:#d29922">D — 策略诊断</h3>
+<p style="color:#c9d1d9;font-size:13px;margin:4px 0">主阵地: B站，B站+抖音多平台分发</p>
+<p style="color:#c9d1d9;font-size:13px;margin:4px 0">KOL策略: 显性为主（4人确认+2人疑似水下），存在隐性口碑传播</p>
+<p style="color:#c9d1d9;font-size:13px;margin:4px 0">信息密度: 官方聚焦 6 个核心信息点进行传播</p>
+<p style="color:#c9d1d9;font-size:13px;margin:4px 0">发布节奏: 2026-07-10 ~ 2026-07-12 集中爆发式</p>
+
+<h3 style="color:#3fb950">C — 策略结论</h3>
+<p style="color:#c9d1d9;font-size:13px;margin:4px 0">本次首曝传播的核心策略为：以「首曝+逆水寒+会呼吸的江湖」为核心卖点</p>
+<p style="color:#c9d1d9;font-size:13px;margin:4px 0">KOL传播高度配合官方口径，信息一致性良好</p>
+<p style="color:#c9d1d9;font-size:13px;margin:4px 0">存在 2 名疑似未披露商单的水下KOL，建议内部复核</p>
+
+<h3 style="color:#f85149">I — 行动启示</h3>
+<p style="color:#c9d1d9;font-size:13px;margin:4px 0">💡 玩家自发关注「氪金、诈骗、肝、播片」— 官方首曝未回应焦虑点，建议后续阶段纳入传播</p>
+<p style="color:#c9d1d9;font-size:13px;margin:4px 0">💡 差异化卖点「会呼吸的江湖、双端互通、实机」未穿透 — 玩家端未形成有效认知</p>
+
+<h3 style="color:#58a6ff">E — 效果验证</h3>
+<div style="margin:8px 0"><div class="bar" style="width:300px"><div class="bar-fill high" style="width:67%"></div></div>
+<span style="margin-left:8px;font-weight:bold">67%</span> (高)</div>
+<p style="font-size:12px;color:#8b949e">✅ 有效触达: 首曝, 江湖, 开放世界, 武侠, 逆水寒</p>
+<p style="font-size:12px;color:#8b949e">❌ 未触达: 会呼吸, 实机</p>
+</div>
+
+</div>
+</body>
+</html>

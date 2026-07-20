@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>游戏阶段分析工具</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0f1117;color:#e1e4e8;line-height:1.6}
+.container{max-width:1200px;margin:0 auto;padding:24px}
+.header{text-align:center;padding:40px 0 24px;border-bottom:1px solid #21262d;margin-bottom:32px}
+.header h1{font-size:24px;color:#f0f6fc}
+.header p{color:#8b949e;font-size:13px;margin-top:6px}
+
+/* 输入区域 */
+.input-card{background:#161b22;border:1px solid #21262d;border-radius:12px;padding:24px;margin-bottom:24px}
+.input-card h2{font-size:16px;color:#f0f6fc;margin-bottom:20px}
+.input-row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.input-group{flex:1;min-width:200px}
+.input-group label{display:block;color:#8b949e;font-size:12px;margin-bottom:6px}
+.input-group input,.input-group select{width:100%;padding:10px 14px;background:#0d1117;border:1px solid #30363d;border-radius:8px;color:#f0f6fc;font-size:14px}
+.input-group input:focus,.input-group select:focus{outline:none;border-color:#1f6feb}
+.input-group input::placeholder{color:#484f58}
+.btn{padding:10px 28px;background:#238636;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#2ea043}
+.btn:disabled{background:#21262d;color:#484f58;cursor:not-allowed}
+.btn-outline{padding:8px 20px;background:transparent;color:#c9d1d9;border:1px solid #30363d;border-radius:8px;font-size:13px;cursor:pointer}
+.btn-outline:hover{background:#1c2128}
+.loading{display:none;text-align:center;padding:16px;color:#8b949e}
+.loading.active{display:block}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid #30363d;border-top-color:#58a6ff;border-radius:50%;animation:spin .8s linear infinite;margin-right:8px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 报告操作区 */
+.report-actions{display:flex;gap:12px;align-items:center;margin-bottom:16px;display:none}
+.report-actions.active{display:flex}
+.report-actions .saved-badge{color:#3fb950;font-size:13px;display:none}
+
+/* 历史记录 */
+.history-card{background:#161b22;border:1px solid #21262d;border-radius:12px;padding:24px;margin-bottom:24px}
+.history-card h2{font-size:16px;color:#f0f6fc;margin-bottom:16px}
+.history-table{width:100%;border-collapse:collapse;font-size:13px}
+.history-table th{color:#8b949e;font-weight:500;border-bottom:1px solid #21262d;padding:10px 12px;text-align:left}
+.history-table td{border-bottom:1px solid #0d1117;padding:10px 12px}
+.history-table tr:hover td{background:#1c2128}
+.history-table a{color:#58a6ff;text-decoration:none}
+.history-table a:hover{text-decoration:underline}
+.empty-state{color:#8b949e;font-size:13px;padding:12px 0}
+
+/* 报告样式 */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-bottom:24px}
+.metric-card{background:#161b22;border:1px solid #21262d;border-radius:8px;padding:20px}
+.metric-card .label{color:#8b949e;font-size:12px;margin-bottom:4px}
+.metric-card .value{color:#58a6ff;font-size:28px;font-weight:bold}
+.metric-card .unit{color:#8b949e;font-size:13px;margin-left:4px}
+.metric-card .subnote{color:#8b949e;font-size:11px;margin-top:4px}
+.section{background:#161b22;border:1px solid #21262d;border-radius:8px;padding:24px;margin-bottom:20px}
+.section h2,.section h3{color:#f0f6fc;margin-bottom:12px}
+.section h2{font-size:17px;padding-bottom:8px;border-bottom:1px solid #21262d}
+.section h3{font-size:14px;margin-top:16px}
+.section h4{font-size:13px;margin:16px 0 8px}
+.keyword-tag{display:inline-block;background:#1f6feb22;color:#58a6ff;border:1px solid #1f6feb44;border-radius:12px;padding:4px 14px;margin:4px;font-size:13px}
+.keyword-tag .count{color:#8b949e;margin-left:4px;font-size:11px}
+.keyword-tag.official{background:#23863622;color:#3fb950;border-color:#23863644}
+.keyword-tag.player{background:#9e6a0322;color:#d29922;border-color:#9e6a0344}
+.keyword-tag.missed{background:#da363322;color:#f85149;border-color:#da363344}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 12px;font-size:13px}
+th{color:#8b949e;font-weight:500;border-bottom:1px solid #21262d}
+td{border-bottom:1px solid #0d1117}
+tr:hover td{background:#1c2128}
+a{color:#58a6ff;text-decoration:none}
+.conclusions{background:#1a1d24;border-left:3px solid #58a6ff;padding:16px;margin-top:12px;border-radius:0 8px 8px 0}
+.conclusions li,.conclusions p{margin:6px 0;font-size:13px;color:#c9d1d9}
+.bar{display:inline-block;height:8px;border-radius:4px;background:#21262d;min-width:100px}
+.bar-fill{height:100%;border-radius:4px}
+.bar-fill.high{background:#3fb950}
+.bar-fill.mid{background:#d29922}
+.bar-fill.low{background:#f85149}
+.platform-badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;margin-right:4px}
+.platform-badge.bilibili{background:#fb729922;color:#fb7299}
+.platform-badge.douyin{background:#ff005022;color:#ff0050}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="header">
+<h1>游戏阶段分析工具</h1>
+<p>输入 Tag / 关键词 / 链接 → 爬取官方+KOL内容 → ODCIE策略反推</p>
+</div>
+
+<!-- ===== 输入卡片 ===== -->
+<div class="input-card">
+<h2>新建分析</h2>
+<form id="analyzeForm">
+<div class="input-row">
+<div class="input-group">
+<label>游戏名称 *</label>
+<input type="text" id="gameName" placeholder="如：逆水寒、永劫无间" required>
+</div>
+<div class="input-group">
+<label>阶段 Tag 或 链接 *</label>
+<input type="text" id="phaseTag" placeholder="#逆水寒首曝 或粘贴B站话题链接" title="支持: #tag、关键词、B站话题/视频链接" required>
+</div>
+<div class="input-group" style="max-width:160px">
+<label>分析平台</label>
+<select id="platforms">
+<option value="bilibili">仅 B站</option>
+<option value="bilibili,douyin">B站 + 抖音 (开发中)</option>
+</select>
+</div>
+<div class="input-group" style="max-width:220px">
+<label>玩家视角补充关键词</label>
+<input type="text" id="playerKeywords" placeholder="逗号分隔，如：逆水寒 实机">
+</div>
+<div class="input-group" style="max-width:150px">
+<label>数据源</label>
+<select id="dataMode">
+<option value="real">真实爬取</option>
+<option value="mock">模拟数据</option>
+</select>
+</div>
+<button type="submit" class="btn" id="submitBtn">开始分析</button>
+</div>
+</form>
+</div>
+
+<div class="loading" id="loading"><span class="spinner"></span>正在爬取和分析内容，请稍候...</div>
+
+<!-- ===== 报告操作按钮 ===== -->
+<div class="report-actions" id="reportActions">
+<button class="btn" id="saveBtn" onclick="saveReport()">保存到共享历史</button>
+<button class="btn-outline" id="downloadBtn" onclick="downloadReport()">下载本地 HTML</button>
+<span class="saved-badge" id="savedBadge">已保存 ✓</span>
+</div>
+
+<!-- ===== 历史记录 ===== -->
+<div class="history-card">
+<h2>历史分析报告</h2>
+<div id="historyContent">
+<div class="empty-state">加载中...</div>
+</div>
+</div>
+
+<!-- ===== 报告输出 ===== -->
+<div id="reportArea"></div>
+
+</div>
+
+<script>
+let currentResult = null;
+
+async function loadHistory(){
+try{
+const resp=await fetch('/api/reports');
+const reports=await resp.json();
+const el=document.getElementById('historyContent');
+if(!reports.length){el.innerHTML='<div class="empty-state">暂无已保存的报告 — 完成分析后点击"保存到共享历史"即可在此查看</div>';return}
+el.innerHTML=`<table class="history-table">
+<tr><th>时间</th><th>需求指令</th><th>报告链接</th></tr>
+${reports.map(r=>`<tr><td>${r.gen_time}</td><td>${r.game_name} — ${r.phase_tag}</td><td><a href="/report/${r.report_id}" target="_blank">查看报告 →</a></td></tr>`).join('')}
+</table>`;
+}catch(e){document.getElementById('historyContent').innerHTML='<div class="empty-state">加载失败</div>'}
+}
+
+document.getElementById('analyzeForm').addEventListener('submit',async(e)=>{
+e.preventDefault();
+const gameName=document.getElementById('gameName').value.trim();
+const phaseTag=document.getElementById('phaseTag').value.trim();
+if(!gameName||!phaseTag)return;
+
+const btn=document.getElementById('submitBtn');
+const loading=document.getElementById('loading');
+const reportArea=document.getElementById('reportArea');
+const reportActions=document.getElementById('reportActions');
+const savedBadge=document.getElementById('savedBadge');
+
+btn.disabled=true;btn.textContent='分析中...';
+loading.classList.add('active');
+reportArea.innerHTML='';
+reportActions.classList.remove('active');
+savedBadge.style.display='none';
+currentResult=null;
+
+const params=new URLSearchParams({
+game_name:gameName,phase_tag:phaseTag,
+platforms:document.getElementById('platforms').value,
+player_keywords:document.getElementById('playerKeywords').value,
+mock:document.getElementById('dataMode').value==='mock'?'true':'false'
+});
+
+try{
+const controller=new AbortController();
+const timeout=setTimeout(()=>controller.abort(),120000);
+const resp=await fetch('/api/analyze?'+params.toString(),{signal:controller.signal});
+clearTimeout(timeout);
+const data=await resp.json();
+currentResult=data;
+renderReport(data);
+reportActions.classList.add('active');
+}catch(err){
+reportArea.innerHTML='<div class="section"><p style="color:#f85149">分析失败: '+err.message+'</p><p style="color:#8b949e;font-size:12px;margin-top:4px">若是超时，请确认仅选择了B站平台或改用模拟数据</p></div>';
+}finally{
+btn.disabled=false;btn.textContent='开始分析';
+loading.classList.remove('active');
+}
+});
+
+async function saveReport(){
+if(!currentResult)return;
+try{
+const resp=await fetch('/api/save',{
+method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify(currentResult)
+});
+const data=await resp.json();
+document.getElementById('savedBadge').style.display='inline';
+loadHistory();
+}catch(e){alert('保存失败: '+e.message)}
+}
+
+function downloadReport(){
+if(!currentResult||!currentResult.data)return;
+const reportHtml=generateReportHtml(currentResult);
+const blob=new Blob([reportHtml],{type:'text/html;charset=utf-8'});
+const a=document.createElement('a');
+a.href=URL.createObjectURL(blob);
+a.download=(currentResult.game_name||'报告')+'_'+currentResult.phase_tag.replace(/[#/]/g,'_')+'.html';
+a.click();
+}
+
+function generateReportHtml(result){
+const d=result.data||{};
+const off=d.official||{},kol=d.kol||{},pl=d.player||{},st=d.strategy||{};
+const t=off.count+kol.count+pl.count;
+const ts=off.time_span?off.time_span.start+' ~ '+off.time_span.end:'未知';
+
+return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${result.game_name} | ${result.phase_tag}</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,sans-serif;background:#0f1117;color:#e1e4e8;line-height:1.6}.container{max-width:1200px;margin:0 auto;padding:24px}
+.header{text-align:center;padding:40px 0;border-bottom:1px solid #21262d;margin-bottom:24px}.header h1{font-size:24px;color:#f0f6fc}.header .sub{color:#8b949e;font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:24px}
+.metrics div{background:#161b22;border:1px solid #21262d;border-radius:8px;padding:20px}.metrics .lbl{color:#8b949e;font-size:12px}.metrics .val{color:#58a6ff;font-size:28px;font-weight:bold;display:block}
+.section{background:#161b22;border:1px solid #21262d;border-radius:8px;padding:20px;margin-bottom:20px}.section h2{color:#f0f6fc;font-size:16px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #21262d}
+table{width:100%;border-collapse:collapse}th,td{padding:8px 12px;font-size:13px;text-align:left}th{color:#8b949e;border-bottom:1px solid #21262d}td{border-bottom:1px solid #0d1117}
+.tag{display:inline-block;border-radius:12px;padding:3px 12px;margin:3px;font-size:12px}.tag.g{background:#23863622;color:#3fb950;border:1px solid #23863644}.tag.y{background:#9e6a0322;color:#d29922;border:1px solid #9e6a0344}.tag.r{background:#da363322;color:#f85149;border:1px solid #da363344}
+.bar{display:inline-block;width:200px;height:8px;background:#21262d;border-radius:4px;margin:0 8px;vertical-align:middle}.bar-inner{height:100%;border-radius:4px}.bar-inner.g{background:#3fb950}.bar-inner.y{background:#d29922}.bar-inner.r{background:#f85149}
+a{color:#58a6ff;text-decoration:none}
+</style></head><body><div class="container">
+<div class="header"><h1>${result.game_name} 阶段分析报告</h1><div class="sub">${result.phase_tag} | ${result.gen_time}</div></div>
+<div class="metrics"><div><span class="lbl">总内容</span><span class="val">${t}</span></div><div><span class="lbl">官方</span><span class="val">${off.count}</span></div><div><span class="lbl">KOL</span><span class="val">${kol.count}</span></div><div><span class="lbl">玩家</span><span class="val">${pl.count}</span></div><div><span class="lbl">时间跨度</span><span class="val" style="font-size:16px">${ts}</span></div></div>
+<div class="section"><h2>ODCIE 策略分析结论</h2>
+<p style="color:#f0f6fc;font-weight:bold">O - 现象观察</p><p style="color:#c9d1d9;font-size:13px">${(st.observation||{}).KOL生态? (st.observation.KOL生态['总覆盖粉丝']||'?') :'?'} 覆盖</p>
+<p style="color:#f0f6fc;font-weight:bold;margin-top:12px">D - 策略诊断</p>${(st.diagnosis||[]).map(d=>`<p style="color:#c9d1d9;font-size:13px">${d}</p>`).join('')}
+<p style="color:#f0f6fc;font-weight:bold;margin-top:12px">C - 策略结论</p>${(st.conclusion||[]).map(c=>`<p style="color:#c9d1d9;font-size:13px">${c}</p>`).join('')}
+<p style="color:#f0f6fc;font-weight:bold;margin-top:12px">I - 行动启示</p>${(st.implication||[]).map(i=>`<p style="color:#c9d1d9;font-size:13px">${i}</p>`).join('')}
+<p style="color:#f0f6fc;font-weight:bold;margin-top:12px">E - 效果验证</p><p style="font-size:13px">有效性: <div class="bar"><div class="bar-inner g" style="width:${(st.evaluation||{}).score*100}%"></div></div>${(st.evaluation||{}).score?((st.evaluation.score*100).toFixed(0)+'%'):'?'} (${(st.evaluation||{}).level||'?'})</p>
+</div>
+</div></body></html>`;
+}
+
+function renderReport(result){
+const d=result.data||{};
+const off=d.official||{},kol=d.kol||{},pl=d.player||{},st=d.strategy||{},sum=result.summary||{};
+const ts=off.time_span?off.time_span.start+' ~ '+off.time_span.end:'未知';
+
+let html='';
+
+// 概览
+html+=`<div class="metrics">
+<div class="metric-card"><div class="label">总内容数</div><div class="value">${sum.total_items||0}<span class="unit">条</span></div></div>
+<div class="metric-card"><div class="label">官方内容</div><div class="value">${sum.official_count||0}<span class="unit">条</span></div></div>
+<div class="metric-card"><div class="label">KOL内容</div><div class="value">${sum.kol_total_count||0}<span class="unit">条</span></div><div class="subnote">确认${sum.kol_confirmed_count||0} | 疑似水下${sum.kol_suspected_count||0}</div></div>
+<div class="metric-card"><div class="label">玩家内容</div><div class="value">${sum.player_count||0}<span class="unit">条</span></div></div>
+<div class="metric-card"><div class="label">KOL覆盖粉丝</div><div class="value">${fmtNum(kol.total_followers||0)}</div></div>
+<div class="metric-card"><div class="label">时间跨度</div><div class="value" style="font-size:16px">${ts}</div></div>
+</div>`;
+
+// 官方
+html+=`<div class="section"><h2>官方内容分析</h2>
+<p style="color:#8b949e;margin-bottom:12px">共 <strong>${off.count||0}</strong> 条 | 曝光: <strong>${fmtNum((off.total_interactions||{}).views||0)}</strong></p>
+<h3>核心信息点</h3><div>${(off.top_keywords||[]).slice(0,10).map(k=>`<span class="keyword-tag official">${k.word}<span class="count">${k.count}</span></span>`).join(' ')}</div>
+<h3>发布时间线</h3><table><tr><th>时间</th><th>平台</th><th>内容</th><th>互动</th></tr>
+${(off.timeline||[]).slice(0,10).map(t=>`<tr><td>${t.time}</td><td><span class="platform-badge ${t.platform}">${t.platform}</span></td><td><a href="${t.url||'#'}" target="_blank">${(t.title||'').substring(0,45)}</a></td><td style="font-size:12px">👁${fmtNum(t.interactions.views)} 👍${fmtNum(t.interactions.likes)}</td></tr>`).join('')}
+</table></div>`;
+
+// KOL
+const hasKOL=kol.count>0;
+if(hasKOL){
+html+=`<div class="section"><h2>KOL内容分析</h2>
+<p style="color:#8b949e;margin-bottom:12px">共 <strong>${kol.count}</strong> 条（确认 <span style="color:#3fb950">${kol.confirmed_count}</span> | 疑似水下 <span style="color:#d29922">${kol.suspected_count}</span>）| 总覆盖粉丝 <strong>${fmtNum(kol.total_followers)}</strong> | 均播放 <strong>${fmtNum(kol.avg_work_views)}</strong></p>
+<h3>KOL 关键词</h3><div>${(kol.top_keywords||[]).slice(0,10).map(k=>`<span class="keyword-tag">${k.word}<span class="count">${k.count}</span></span>`).join(' ')}</div>
+<h3>信息对齐度</h3><div style="margin:8px 0"><div class="bar" style="width:300px"><div class="${'bar-fill high'}" style="width:${(kol.message_overlap_with_official||{}).overlap_ratio*100}%"></div></div><span style="margin-left:8px;font-weight:bold">${((kol.message_overlap_with_official||{}).overlap_ratio*100).toFixed(0)}%</span></div>`;
+
+if(kol.confirmed_kols&&kol.confirmed_kols.length){
+html+=`<h4 style="color:#3fb950">✅ 确认授意KOL (${kol.confirmed_kols.length}人)</h4><table><tr><th>#</th><th style="width:90px">作者</th><th style="color:#58a6ff">粉丝量</th><th style="color:#d29922">本条播放</th><th>互动</th><th>信号</th><th>内容摘要</th></tr>
+${kol.confirmed_kols.map((k,i)=>`<tr><td>${i+1}</td><td><a href="${k.url||'#'}" target="_blank">${k.author}</a></td><td style="color:#58a6ff">${fmtNum(k.author_followers)}</td><td style="color:#d29922">${fmtNum(k.work_views)}</td><td style="font-size:12px">👍${fmtNum(k.interactions.likes)} 💬${fmtNum(k.interactions.comments)}</td><td style="color:#3fb950;font-size:11px">${(k.kol_signals||[]).join(',')}</td><td style="font-size:11px;color:#c9d1d9;max-width:200px">${(k.content_summary||k.title||'').substring(0,60)}</td></tr>`).join('')}
+</table>`;
+}
+if(kol.suspected_kols&&kol.suspected_kols.length){
+html+=`<h4 style="color:#d29922">🔍 疑似水下KOL (${kol.suspected_kols.length}人)</h4><table><tr><th>#</th><th style="width:90px">作者</th><th style="color:#58a6ff">粉丝量</th><th style="color:#d29922">本条播放</th><th>互动</th><th>信号</th><th>内容摘要</th></tr>
+${kol.suspected_kols.map((k,i)=>`<tr><td>${i+1}</td><td><a href="${k.url||'#'}" target="_blank">${k.author}</a></td><td style="color:#58a6ff">${fmtNum(k.author_followers)}</td><td style="color:#d29922">${fmtNum(k.work_views)}</td><td style="font-size:12px">👍${fmtNum(k.interactions.likes)} 💬${fmtNum(k.interactions.comments)}</td><td style="color:#d29922;font-size:11px">${(k.kol_signals||[]).join(',')}</td><td style="font-size:11px;color:#c9d1d9;max-width:200px">${(k.content_summary||k.title||'').substring(0,60)}</td></tr>`).join('')}
+</table>`;
+}
+html+=`</div>`;
+}
+
+// 玩家
+const gap=pl.attention_gap||{};
+html+=`<div class="section"><h2>玩家舆论分析</h2>
+<p style="color:#8b949e;margin-bottom:12px">共 <strong>${pl.count||0}</strong> 条玩家内容</p>
+<h3>热议关键词</h3><div>${(pl.top_keywords||[]).slice(0,10).map(k=>`<span class="keyword-tag player">${k.word}<span class="count">${k.count}</span></span>`).join(' ')}</div>
+<h3>情感分析</h3><div style="display:flex;gap:24px;margin:8px 0">
+<div><span style="color:#3fb950">正面 ${pl.sentiment.positive} (${(pl.sentiment.positive_ratio*100).toFixed(0)}%)</span></div>
+<div><span style="color:#d29922">中性 ${pl.sentiment.neutral} (${(pl.sentiment.neutral_ratio*100).toFixed(0)}%)</span></div>
+<div><span style="color:#f85149">负面 ${pl.sentiment.negative} (${(pl.sentiment.negative_ratio*100).toFixed(0)}%)</span></div>
+</div>`;
+
+const posWords=(pl.sentiment.top_positive_words||[]).map(w=>`<span class="keyword-tag official">${w.word}(${w.count})</span>`).join(' ');
+const negWords=(pl.sentiment.top_negative_words||[]).map(w=>`<span class="keyword-tag missed">${w.word}(${w.count})</span>`).join(' ');
+html+=`<div style="font-size:12px;margin:4px 0"><span style="color:#3fb950">正面词: </span>${posWords||'—'}</div>`;
+html+=`<div style="font-size:12px;margin:4px 0"><span style="color:#f85149">负面词: </span>${negWords||'—'}</div>`;
+
+html+=`<h3>关注偏差</h3>
+<div style="margin:4px 0"><span style="color:#f85149;font-size:12px">玩家热议但官方未覆盖:</span>
+<div>${(gap.player_only_topics||[]).map(t=>`<span class="keyword-tag missed">${t.word}<span class="count">${t.count}</span></span>`).join(' ')}</div></div>
+<div style="margin:4px 0"><span style="color:#3fb950;font-size:12px">与官方信息一致:</span>
+<div>${(gap.aligned_topics||[]).map(t=>`<span class="keyword-tag official">${t.word}<span class="count">${t.count}</span></span>`).join(' ')}</div></div>
+</div>`;
+
+// ODCIE
+const obs=st.observation||{};
+html+=`<div class="section"><h2>ODCIE 策略分析</h2>
+<h3 style="color:#58a6ff">O — 现象观察</h3>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px">
+<div><strong style="color:#c9d1d9;font-size:12px">官方动作</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">内容${obs.官方动作?obs.官方动作['内容数量']:'?'}条<br>核心信息: ${(st.core_messages||[]).join(', ')}<br>曝光: ${obs.官方动作?obs.官方动作['总曝光']:'?'}</div></div>
+<div><strong style="color:#c9d1d9;font-size:12px">KOL生态</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">确认${obs.KOL生态?obs.KOL生态['确认KOL']:'?'}人 疑似${obs.KOL生态?obs.KOL生态['疑似水下KOL']:'?'}人<br>覆盖${obs.KOL生态?obs.KOL生态['总覆盖粉丝']:'?'}粉丝<br>对齐度 ${obs.KOL生态?obs.KOL生态['信息对齐度']:'?'}</div></div>
+<div><strong style="color:#c9d1d9;font-size:12px">玩家反馈</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">内容${obs.玩家反馈?obs.玩家反馈['玩家内容数']:'?'}条<br>正面${obs.玩家反馈?obs.玩家反馈['正面占比']:'?'} 负面${obs.玩家反馈?obs.玩家反馈['负面占比']:'?'}<br>关注: ${(obs.玩家反馈?obs.玩家反馈['未覆盖热议词']:[]).join(',')}</div></div>
+</div>
+
+<h3 style="color:#d29922">D — 策略诊断</h3>
+${(st.diagnosis||[]).map(d=>`<p style="color:#c9d1d9;font-size:13px;margin:4px 0">${d}</p>`).join('')}
+
+<h3 style="color:#3fb950">C — 策略结论</h3>
+${(st.conclusion||[]).map(c=>`<p style="color:#c9d1d9;font-size:13px;margin:4px 0">${c}</p>`).join('')}
+
+<h3 style="color:#f85149">I — 行动启示</h3>
+${(st.implication||[]).map(i=>`<p style="color:#c9d1d9;font-size:13px;margin:4px 0">${i.startsWith('⚠')?i:'💡 '+i}</p>`).join('')}
+
+<h3 style="color:#58a6ff">E — 效果验证</h3>
+<div style="margin:8px 0"><div class="bar" style="width:300px"><div class="bar-fill high" style="width:${(st.evaluation||{}).score*100}%"></div></div>
+<span style="margin-left:8px;font-weight:bold">${((st.evaluation||{}).score*100).toFixed(0)}%</span> (${(st.evaluation||{}).level||'?'})</div>
+<p style="font-size:12px;color:#8b949e">✅ 有效触达: ${((st.evaluation||{}).reached_messages||[]).join(', ')||'—'}</p>
+<p style="font-size:12px;color:#8b949e">❌ 未触达: ${((st.evaluation||{}).missed_messages||[]).join(', ')||'—'}</p>
+</div>`;
+
+document.getElementById('reportArea').innerHTML=html;
+setTimeout(()=>{document.getElementById('reportArea').scrollIntoView({behavior:'smooth',block:'start'})},100);
+}
+
+function fmtNum(n){if(!n)return'0';if(n>=1e8)return(n/1e8).toFixed(1)+'亿';if(n>=1e4)return(n/1e4).toFixed(1)+'万';return String(n)}
+
+loadHistory();
+</script>
+</body>
+</html>
