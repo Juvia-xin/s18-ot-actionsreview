@@ -90,10 +90,16 @@ async def analyze(
     kol_confirmed = [i for i in all_tag_items if i.publisher_type == PublisherType.KOL_CONFIRMED]
     kol_suspected = [i for i in all_tag_items if i.publisher_type == PublisherType.KOL_SUSPECTED]
 
-    # KOL 相关性过滤: 标题或内容必须包含游戏名
+    # KOL 相关性过滤: 话题页命中的内容天然相关；关键词搜索结果仍需标题/内容包含游戏名
     gn = game_name.lower()
-    kol_confirmed = [i for i in kol_confirmed if gn in (i.title + i.content).lower()]
-    kol_suspected = [i for i in kol_suspected if gn in (i.title + i.content).lower()]
+    kol_confirmed = [
+        i for i in kol_confirmed
+        if i.interactions.get("topic_matched") or gn in (i.title + i.content).lower()
+    ]
+    kol_suspected = [
+        i for i in kol_suspected
+        if i.interactions.get("topic_matched") or gn in (i.title + i.content).lower()
+    ]
     kol_all = kol_confirmed + kol_suspected
     tag_player_items = [i for i in all_tag_items if i.publisher_type == PublisherType.PLAYER]
 

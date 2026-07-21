@@ -106,15 +106,38 @@ class BilibiliScraper(BaseScraper):
     # ---------- 搜索 ----------
 
     async def search_by_tag(self, tag: str, max_items: int = 200) -> List[ScrapedItem]:
-        """按话题/tag搜索。支持链接、tag、关键词"""
+        """按话题/tag搜索。支持链接、tag、关键词。
+        话题API + 关键词搜索 互补合并，去重后返回。"""
         from config import parse_phase_tag
         keyword, topic_id, topic_name = parse_phase_tag(tag)
-        if topic_name:
-            items = await self._search(topic_name, max_items)
-            if items:
-                print(f"[B站] 话题搜索 '{topic_name}' → {len(items)} 条")
-                return items
-        return await self._search(keyword, max_items)
+        items: List[ScrapedItem] = []
+        seen_urls: set = set()
+
+        def add(items_list, source_label):
+            added = 0
+            for item in items_list:
+                if item.url not in seen_urls:
+                    seen_urls.add(item.url)
+                    items.append(item)
+                    added += 1
+            if source_label and items_list:
+                print(f"[B站] {source_label} → {len(items_list)} 条 (去重后新增 {added})")
+
+        if topic_id:
+            topic_items = await self._search_topic_by_id(topic_id, max_items)
+            add(topic_items, f"话题API(topic_id={topic_id})")
+
+        search_kw = topic_name or keyword
+        if search_kw:
+            search_items = await self._search(search_kw, max_items)
+            add(search_items, f"关键词搜索'{search_kw}'")
+
+        if not items and keyword and keyword != search_kw:
+            search_items = await self._search(keyword, max_items)
+            add(search_items, f"关键词搜索(兜底)'{keyword}'")
+
+        items = items[:max_items]
+        return items
 
     async def search_by_keyword(self, keyword: str, max_items: int = 100) -> List[ScrapedItem]:
         from config import parse_phase_tag
@@ -164,6 +187,58 @@ class BilibiliScraper(BaseScraper):
         await self._enrich_followers(items)
         return items
 
+    async def _search_topic_by_id(self, topic_id: str, max_items: int) -> List[ScrapedItem]:
+        """通过B站话题动态流获取话题下视频。"""
+        client = await self._get_client()
+        items: List[ScrapedItem] = []
+        offset = ""
+        per_page = 20
+
+        while len(items) < max_items:
+            params = {
+                "topic_id": topic_id,
+                "sort_by": 0,
+                "page_size": per_page,
+                "features": "itemOpusStyle,listOnlyfans,opusBigCover,onlyfansVote,decorationCard",
+            }
+            if offset:
+                params["offset"] = offset
+            try:
+                resp = await client.get(
+                    "https://api.bilibili.com/x/polymer/web-dynamic/v1/feed/topic",
+                    params=params,
+                )
+                data = resp.json()
+            except Exception as e:
+                print(f"[B站] 话题动态流请求失败 offset={offset or '<first>'}: {e}")
+                break
+
+            if data.get("code") != 0:
+                print(f"[B站] 话题动态流错误 code={data.get('code')} msg={data.get('message')}")
+                break
+
+            topic_card_list = data.get("data", {}).get("topic_card_list", {}) or {}
+            cards = topic_card_list.get("items", []) or []
+            if not cards:
+                break
+
+            for raw in cards:
+                item = self._parse_topic_item(raw)
+                if item:
+                    items.append(item)
+
+            if not topic_card_list.get("has_more"):
+                break
+            next_offset = topic_card_list.get("offset", "")
+            if not next_offset or next_offset == offset:
+                break
+            offset = next_offset
+            await asyncio.sleep(0.3)
+
+        items = items[:max_items]
+        await self._enrich_followers(items)
+        return items
+
     async def _enrich_followers(self, items: List[ScrapedItem], concurrency: int = 5):
         """为每个作者补充粉丝数 (relation/stat 接口)"""
         client = await self._get_client()
@@ -195,7 +270,7 @@ class BilibiliScraper(BaseScraper):
                         fetched += 1
                     await asyncio.sleep(0.3)
                 except Exception as e:
-                    pass
+                    print(f"[B站] 粉丝数获取失败 mid={mid}: {e}")
 
         await asyncio.gather(*[fetch(i) for i in items])
         if fetched + skipped > 0:
@@ -238,7 +313,24 @@ class BilibiliScraper(BaseScraper):
             work_views=views,
         )
 
-    def _parse_topic_item(self, raw: dict) -> ScrapedItem:
+    @staticmethod
+    def _parse_count(value) -> int:
+        if isinstance(value, (int, float)):
+            return int(value)
+        text = str(value or "").strip().lower()
+        try:
+            if text.endswith("万"):
+                return int(float(text[:-1]) * 10000)
+            if text.endswith("亿"):
+                return int(float(text[:-1]) * 100000000)
+            return int(float(text.replace(",", "")))
+        except (ValueError, TypeError):
+            return 0
+
+    def _parse_topic_item(self, raw: dict) -> Optional[ScrapedItem]:
+        if "dynamic_card_item" in raw:
+            return self._parse_topic_dynamic_item(raw)
+
         title = self._clean_html(raw.get("title", ""))
         owner = raw.get("owner", {}) or {}
         stat = raw.get("stat", {}) or {}
@@ -262,6 +354,55 @@ class BilibiliScraper(BaseScraper):
                 "shares": stat.get("share", 0) or 0,
                 "danmaku": stat.get("danmaku", 0) or 0,
                 "coop_mark": False,
+                "topic_matched": True,
+            },
+            publisher_type=PublisherType.PLAYER,
+            author_followers=0,
+            work_views=views,
+        )
+
+    def _parse_topic_dynamic_item(self, raw: dict) -> Optional[ScrapedItem]:
+        card = raw.get("dynamic_card_item", {}) or {}
+        modules = card.get("modules", {}) or {}
+        author = modules.get("module_author", {}) or {}
+        dynamic = modules.get("module_dynamic", {}) or {}
+        major = dynamic.get("major", {}) or {}
+        archive = major.get("archive", {}) or {}
+        if not archive:
+            return None
+
+        desc = archive.get("desc", "") or ""
+        dynamic_desc = dynamic.get("desc", {}) or {}
+        if not desc and isinstance(dynamic_desc, dict):
+            desc = dynamic_desc.get("text", "") or ""
+        title = self._clean_html(archive.get("title", ""))
+        if not desc.strip():
+            desc = title
+
+        stat = archive.get("stat", {}) or {}
+        module_stat = modules.get("module_stat", {}) or {}
+        views = self._parse_count(stat.get("play", 0))
+        bvid = archive.get("bvid", "")
+        url = archive.get("jump_url", "") or f"//www.bilibili.com/video/{bvid}/"
+        if url.startswith("//"):
+            url = "https:" + url
+
+        return ScrapedItem(
+            platform=Platform.BILIBILI,
+            title=title,
+            author=author.get("name", ""),
+            author_id=str(author.get("mid", "")),
+            content=desc,
+            publish_time=str(author.get("pub_ts", 0)),
+            url=url,
+            interactions={
+                "views": views,
+                "likes": self._parse_count((module_stat.get("like", {}) or {}).get("count", 0)),
+                "comments": self._parse_count((module_stat.get("comment", {}) or {}).get("count", 0)),
+                "shares": self._parse_count((module_stat.get("forward", {}) or {}).get("count", 0)),
+                "danmaku": self._parse_count(stat.get("danmaku", 0)),
+                "coop_mark": False,
+                "topic_matched": True,
             },
             publisher_type=PublisherType.PLAYER,
             author_followers=0,
