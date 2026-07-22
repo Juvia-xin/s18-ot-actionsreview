@@ -5,4 +5,5 @@ data/reports/*
 !data/reports/.gitkeep
 server.log
 server.err
+server_watchdog.log
 .env
