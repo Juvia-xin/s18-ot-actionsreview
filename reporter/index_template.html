@@ -231,6 +231,9 @@ a.click();
 }
 
 function generateReportHtml(result){
+if(result.report_html){
+return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${result.game_name||'报告'} | ${result.phase_tag||''}</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0f1117;color:#e1e4e8;line-height:1.6}.container{max-width:1200px;margin:0 auto;padding:24px}</style></head><body><div class="container"><h1>${result.game_name||'报告'} 阶段分析报告</h1><p>${result.phase_tag||''} | ${result.gen_time||''}</p>${result.report_html}</div></body></html>`;
+}
 const d=result.data||{};
 const off=d.official||{},kol=d.kol||{},pl=d.player||{},st=d.strategy||{};
 const t=off.count+kol.count+pl.count;
@@ -251,16 +254,21 @@ a{color:#58a6ff;text-decoration:none}
 <div class="header"><h1>${result.game_name} 阶段分析报告</h1><div class="sub">${result.phase_tag} | ${result.gen_time}</div></div>
 <div class="metrics"><div><span class="lbl">总内容</span><span class="val">${t}</span></div><div><span class="lbl">官方</span><span class="val">${off.count}</span></div><div><span class="lbl">KOL</span><span class="val">${kol.count}</span></div><div><span class="lbl">玩家</span><span class="val">${pl.count}</span></div><div><span class="lbl">时间跨度</span><span class="val" style="font-size:16px">${ts}</span></div></div>
 <div class="section"><h2>ODCIE 策略分析结论</h2>
-<p style="color:#f0f6fc;font-weight:bold">O - 现象观察</p><p style="color:#c9d1d9;font-size:13px">${(st.observation||{}).KOL生态? (st.observation.KOL生态['总覆盖粉丝']||'?') :'?'} 覆盖</p>
+<p style="color:#f0f6fc;font-weight:bold">O - 现象观察</p><p style="color:#c9d1d9;font-size:13px">官方动作、传播账号路径与玩家响应</p>
 <p style="color:#f0f6fc;font-weight:bold;margin-top:12px">D - 策略诊断</p>${(st.diagnosis||[]).map(d=>`<p style="color:#c9d1d9;font-size:13px">${d}</p>`).join('')}
 <p style="color:#f0f6fc;font-weight:bold;margin-top:12px">C - 策略结论</p>${(st.conclusion||[]).map(c=>`<p style="color:#c9d1d9;font-size:13px">${c}</p>`).join('')}
 <p style="color:#f0f6fc;font-weight:bold;margin-top:12px">I - 行动启示</p>${(st.implication||[]).map(i=>`<p style="color:#c9d1d9;font-size:13px">${i}</p>`).join('')}
-<p style="color:#f0f6fc;font-weight:bold;margin-top:12px">E - 效果验证</p><p style="font-size:13px">有效性: <div class="bar"><div class="bar-inner g" style="width:${(st.evaluation||{}).score*100}%"></div></div>${(st.evaluation||{}).score?((st.evaluation.score*100).toFixed(0)+'%'):'?'} (${(st.evaluation||{}).level||'?'})</p>
+<p style="color:#f0f6fc;font-weight:bold;margin-top:12px">E - 效果验证</p><p style="font-size:13px">${(st.evaluation||{}).verdict||'证据不足'}</p>
 </div>
 </div></body></html>`;
 }
 
 function renderReport(result){
+if(result.report_html){
+document.getElementById('reportArea').innerHTML=result.report_html;
+setTimeout(()=>{document.getElementById('reportArea').scrollIntoView({behavior:'smooth',block:'start'})},100);
+return;
+}
 const d=result.data||{};
 const off=d.official||{},kol=d.kol||{},pl=d.player||{},st=d.strategy||{},sum=result.summary||{};
 const ts=off.time_span?off.time_span.start+' ~ '+off.time_span.end:'未知';
@@ -271,7 +279,7 @@ let html='';
 html+=`<div class="metrics">
 <div class="metric-card"><div class="label">总内容数</div><div class="value">${sum.total_items||0}<span class="unit">条</span></div></div>
 <div class="metric-card"><div class="label">官方内容</div><div class="value">${sum.official_count||0}<span class="unit">条</span></div></div>
-<div class="metric-card"><div class="label">KOL内容</div><div class="value">${sum.kol_total_count||0}<span class="unit">条</span></div><div class="subnote">确认${sum.kol_confirmed_count||0} | 疑似水下${sum.kol_suspected_count||0}</div></div>
+<div class="metric-card"><div class="label">传播账号内容</div><div class="value">${sum.kol_total_count||0}<span class="unit">条</span></div><div class="subnote">公开内容行为样本</div></div>
 <div class="metric-card"><div class="label">玩家内容</div><div class="value">${sum.player_count||0}<span class="unit">条</span></div></div>
 <div class="metric-card"><div class="label">KOL覆盖粉丝</div><div class="value">${fmtNum(kol.total_followers||0)}</div></div>
 <div class="metric-card"><div class="label">时间跨度</div><div class="value" style="font-size:16px">${ts}</div></div>
@@ -280,30 +288,23 @@ html+=`<div class="metrics">
 // 官方
 html+=`<div class="section"><h2>官方内容分析</h2>
 <p style="color:#8b949e;margin-bottom:12px">共 <strong>${off.count||0}</strong> 条 | 曝光: <strong>${fmtNum((off.total_interactions||{}).views||0)}</strong></p>
-<h3>核心信息点</h3><div>${(off.top_keywords||[]).slice(0,10).map(k=>`<span class="keyword-tag official">${k.word}<span class="count">${k.count}</span></span>`).join(' ')}</div>
+<h3>传播命题</h3><div>${(off.communication_propositions||[]).slice(0,8).map(p=>`<div style="margin:6px 0;padding:8px;background:#161b22;border-radius:4px"><strong>${p.proposition}</strong> <span style="color:#8b949e;font-size:11px">覆盖 ${(p.coverage_ratio*100).toFixed(0)}%｜证据: ${(p.evidence_samples||[]).join('；')}</span></div>`).join('')||'未识别到稳定传播命题'}</div>
 <h3>发布时间线</h3><table><tr><th>时间</th><th>平台</th><th>内容</th><th>互动</th></tr>
 ${(off.timeline||[]).slice(0,10).map(t=>`<tr><td>${t.time}</td><td><span class="platform-badge ${t.platform}">${t.platform}</span></td><td><a href="${t.url||'#'}" target="_blank">${(t.title||'').substring(0,45)}</a></td><td style="font-size:12px">👁${fmtNum(t.interactions.views)} 👍${fmtNum(t.interactions.likes)}</td></tr>`).join('')}
 </table></div>`;
 
-// KOL
+// 传播账号：只分析内容角色与传播贡献，不推断合作关系
 const hasKOL=kol.count>0;
 if(hasKOL){
-html+=`<div class="section"><h2>KOL内容分析</h2>
-<p style="color:#8b949e;margin-bottom:12px">共 <strong>${kol.count}</strong> 条（确认 <span style="color:#3fb950">${kol.confirmed_count}</span> | 疑似水下 <span style="color:#d29922">${kol.suspected_count}</span>）| 总覆盖粉丝 <strong>${fmtNum(kol.total_followers)}</strong> | 均播放 <strong>${fmtNum(kol.avg_work_views)}</strong></p>
-<h3>KOL 关键词</h3><div>${(kol.top_keywords||[]).slice(0,10).map(k=>`<span class="keyword-tag">${k.word}<span class="count">${k.count}</span></span>`).join(' ')}</div>
-<h3>信息对齐度</h3><div style="margin:8px 0"><div class="bar" style="width:300px"><div class="${'bar-fill high'}" style="width:${(kol.message_overlap_with_official||{}).overlap_ratio*100}%"></div></div><span style="margin-left:8px;font-weight:bold">${((kol.message_overlap_with_official||{}).overlap_ratio*100).toFixed(0)}%</span></div>`;
-
-if(kol.confirmed_kols&&kol.confirmed_kols.length){
-html+=`<h4 style="color:#3fb950">✅ 确认授意KOL (${kol.confirmed_kols.length}人)</h4><table><tr><th>#</th><th style="width:90px">作者</th><th style="color:#58a6ff">粉丝量</th><th style="color:#d29922">本条播放</th><th>互动</th><th>信号</th><th>内容摘要</th></tr>
-${kol.confirmed_kols.map((k,i)=>`<tr><td>${i+1}</td><td><a href="${k.url||'#'}" target="_blank">${k.author}</a></td><td style="color:#58a6ff">${fmtNum(k.author_followers)}</td><td style="color:#d29922">${fmtNum(k.work_views)}</td><td style="font-size:12px">👍${fmtNum(k.interactions.likes)} 💬${fmtNum(k.interactions.comments)}</td><td style="color:#3fb950;font-size:11px">${(k.kol_signals||[]).join(',')}</td><td style="font-size:11px;color:#c9d1d9;max-width:200px">${(k.content_summary||k.title||'').substring(0,60)}</td></tr>`).join('')}
-</table>`;
-}
-if(kol.suspected_kols&&kol.suspected_kols.length){
-html+=`<h4 style="color:#d29922">🔍 疑似水下KOL (${kol.suspected_kols.length}人)</h4><table><tr><th>#</th><th style="width:90px">作者</th><th style="color:#58a6ff">粉丝量</th><th style="color:#d29922">本条播放</th><th>互动</th><th>信号</th><th>内容摘要</th></tr>
-${kol.suspected_kols.map((k,i)=>`<tr><td>${i+1}</td><td><a href="${k.url||'#'}" target="_blank">${k.author}</a></td><td style="color:#58a6ff">${fmtNum(k.author_followers)}</td><td style="color:#d29922">${fmtNum(k.work_views)}</td><td style="font-size:12px">👍${fmtNum(k.interactions.likes)} 💬${fmtNum(k.interactions.comments)}</td><td style="color:#d29922;font-size:11px">${(k.kol_signals||[]).join(',')}</td><td style="font-size:11px;color:#c9d1d9;max-width:200px">${(k.content_summary||k.title||'').substring(0,60)}</td></tr>`).join('')}
-</table>`;
-}
-html+=`</div>`;
+const align=kol.proposition_alignment_with_official||{};
+html+=`<div class="section"><h2>传播账号内容分析</h2>
+<p style="color:#8b949e;margin-bottom:12px">共 <strong>${kol.count}</strong> 条 | 覆盖粉丝 <strong>${fmtNum(kol.total_followers)}</strong> | 均播放 <strong>${fmtNum(kol.avg_work_views)}</strong><br><span style="font-size:11px">仅分析公开内容行为，不判断是否存在商业合作。</span></p>
+<h3>传播命题</h3>${(kol.communication_propositions||[]).slice(0,8).map(p=>`<div style="margin:6px 0;padding:8px;background:#161b22;border-radius:4px"><strong>${p.proposition}</strong> <span style="color:#8b949e;font-size:11px">覆盖 ${(p.coverage_ratio*100).toFixed(0)}%｜证据: ${(p.evidence_samples||[]).join('；')}</span></div>`).join('')||'未识别到稳定传播命题'}
+<h3>账号内容角色与受众</h3>${(kol.account_content_roles||[]).map(r=>`<div style="margin:8px 0;padding:10px;background:#161b22;border-radius:4px"><strong>${r.role}</strong>（${r.content_count}条/${r.author_count}位作者）<br><span style="font-size:12px;color:#8b949e">可能受众：${r.audience_hypothesis}<br>传播贡献：${r.communication_contribution}<br>证据：${(r.evidence_samples||[]).map(e=>e.author+'《'+e.title+'》').join('；')}</span></div>`).join('')||'样本不足'}
+<h3>官方不适合直接表达、由传播账号补充的话</h3>${(kol.official_unsuitable_claims||[]).map(c=>`<div style="margin:6px 0"><strong>${c.claim_type}</strong>：${c.communication_value}<br><span style="font-size:11px;color:#8b949e">${(c.evidence_samples||[]).map(e=>e.author+'《'+e.title+'》').join('；')}</span></div>`).join('')||'未识别到明确补充'}
+<h3>官方命题复现率</h3><p><strong>${((align.coverage_ratio||0)*100).toFixed(0)}%</strong> <span style="color:#8b949e;font-size:11px">表示信息跨主体出现，不代表brief或投放关系</span></p>
+<h3>代表性内容</h3><table><tr><th>#</th><th>作者</th><th>粉丝</th><th>播放</th><th>内容摘要</th></tr>${(kol.top_kols||[]).map((k,i)=>`<tr><td>${i+1}</td><td><a href="${k.url||'#'}" target="_blank">${k.author}</a></td><td>${fmtNum(k.author_followers)}</td><td>${fmtNum(k.work_views)}</td><td style="font-size:11px">${k.content_summary||k.title||''}</td></tr>`).join('')}</table>
+</div>`;
 }
 
 // 玩家
@@ -335,7 +336,7 @@ html+=`<div class="section"><h2>ODCIE 策略分析</h2>
 <h3 style="color:#58a6ff">O — 现象观察</h3>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px">
 <div><strong style="color:#c9d1d9;font-size:12px">官方动作</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">内容${obs.官方动作?obs.官方动作['内容数量']:'?'}条<br>核心信息: ${(st.core_messages||[]).join(', ')}<br>曝光: ${obs.官方动作?obs.官方动作['总曝光']:'?'}</div></div>
-<div><strong style="color:#c9d1d9;font-size:12px">KOL生态</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">确认${obs.KOL生态?obs.KOL生态['确认KOL']:'?'}人 疑似${obs.KOL生态?obs.KOL生态['疑似水下KOL']:'?'}人<br>覆盖${obs.KOL生态?obs.KOL生态['总覆盖粉丝']:'?'}粉丝<br>对齐度 ${obs.KOL生态?obs.KOL生态['信息对齐度']:'?'}</div></div>
+<div><strong style="color:#c9d1d9;font-size:12px">传播账号路径</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">内容${obs.传播账号?obs.传播账号['内容数量']:'?'}条<br>角色: ${obs.传播账号?(obs.传播账号['角色分工']||[]).join('、'):'?'}<br>补充话语: ${obs.传播账号?(obs.传播账号['补充官方话语']||[]).join('、'):'?'}</div></div>
 <div><strong style="color:#c9d1d9;font-size:12px">玩家反馈</strong><div style="font-size:12px;color:#8b949e;margin-top:4px">内容${obs.玩家反馈?obs.玩家反馈['玩家内容数']:'?'}条<br>正面${obs.玩家反馈?obs.玩家反馈['正面占比']:'?'} 负面${obs.玩家反馈?obs.玩家反馈['负面占比']:'?'}<br>关注: ${(obs.玩家反馈?obs.玩家反馈['未覆盖热议词']:[]).join(',')}</div></div>
 </div>
 
@@ -343,16 +344,15 @@ html+=`<div class="section"><h2>ODCIE 策略分析</h2>
 ${(st.diagnosis||[]).map(d=>`<p style="color:#c9d1d9;font-size:13px;margin:4px 0">${d}</p>`).join('')}
 
 <h3 style="color:#3fb950">C — 策略结论</h3>
+<div style="padding:10px;background:#161b22;border-radius:4px;margin-bottom:10px"><strong>目标受众：</strong>${(st.marketing_logic||{}).target_audience_hypothesis||'—'}<br><strong>目标认知：</strong>${(st.marketing_logic||{}).desired_perception||'—'}<br><strong>目标规模：</strong>${(st.marketing_logic||{}).intended_scale_hypothesis||'—'}<br><span style="font-size:11px;color:#8b949e">${(st.marketing_logic||{}).scale_evidence||''}</span><br><strong>路径：</strong>${(st.marketing_logic||{}).distribution_mechanism||'—'}<br><strong>KOL作用：</strong>${(st.marketing_logic||{}).kol_path_role||'—'}<br><strong>信息缺口：</strong>${(st.marketing_logic||{}).message_gap||'—'}</div>
 ${(st.conclusion||[]).map(c=>`<p style="color:#c9d1d9;font-size:13px;margin:4px 0">${c}</p>`).join('')}
 
 <h3 style="color:#f85149">I — 行动启示</h3>
 ${(st.implication||[]).map(i=>`<p style="color:#c9d1d9;font-size:13px;margin:4px 0">${i.startsWith('⚠')?i:'💡 '+i}</p>`).join('')}
 
 <h3 style="color:#58a6ff">E — 效果验证</h3>
-<div style="margin:8px 0"><div class="bar" style="width:300px"><div class="bar-fill high" style="width:${(st.evaluation||{}).score*100}%"></div></div>
-<span style="margin-left:8px;font-weight:bold">${((st.evaluation||{}).score*100).toFixed(0)}%</span> (${(st.evaluation||{}).level||'?'})</div>
-<p style="font-size:12px;color:#8b949e">✅ 有效触达: ${((st.evaluation||{}).reached_messages||[]).join(', ')||'—'}</p>
-<p style="font-size:12px;color:#8b949e">❌ 未触达: ${((st.evaluation||{}).missed_messages||[]).join(', ')||'—'}</p>
+<p style="font-weight:bold">${(st.evaluation||{}).verdict||'证据不足'}</p>
+<table><tr><th>维度</th><th>状态</th><th>证据与解释</th></tr>${((st.evaluation||{}).dimensions||[]).map(d=>`<tr><td>${d.dimension}</td><td>${d.status}</td><td style="font-size:11px">${d.evidence}<br><span style="color:#8b949e">${d.interpretation}</span></td></tr>`).join('')}</table>
 </div>`;
 
 document.getElementById('reportArea').innerHTML=html;

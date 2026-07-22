@@ -8,6 +8,10 @@ from fastapi.staticfiles import StaticFiles
 import json
 import os
 import uuid
+import re
+import logging
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from config import ScrapedItem, PublisherType, Platform, parse_phase_tag
 from scrapers.bilibili import BilibiliScraper
@@ -15,14 +19,70 @@ from scrapers.douyin import DouyinScraper
 from scrapers.base import KOLClassifier
 from analyzer.official_kol import analyze_official, analyze_kol
 from analyzer.player_strategy import analyze_player, analyze_strategy
-from reporter.builder import build_full_page
+from reporter.builder import build_full_page, build_report_body
+from report_storage import ReportStorage, REPORT_SCHEMA_VERSION
 
-app = FastAPI(title="游戏阶段分析工具", version="0.1.0")
+APP_VERSION = "1.1.0"
+ANALYSIS_FRAMEWORK_VERSION = "ODCIE-2.1-business"
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+app = FastAPI(title="游戏阶段分析工具", version=APP_VERSION)
 
 data_dir = os.path.join(os.path.dirname(__file__), "data", "reports")
 os.makedirs(data_dir, exist_ok=True)
+storage = ReportStorage(data_dir)
+
+logger = logging.getLogger("ot_actionsreview")
+if not logger.handlers:
+    logger.setLevel(logging.INFO)
+    handler = RotatingFileHandler(PROJECT_ROOT / "server.log", maxBytes=2_000_000, backupCount=5, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(handler)
 
 INDEX_HTML_PATH = os.path.join(os.path.dirname(__file__), "reporter", "index_template.html")
+
+
+@app.on_event("startup")
+async def startup_tasks():
+    removed = storage.cleanup_expired_temps()
+    logger.info("service_started version=%s framework=%s pid=%s cwd=%s expired_temps=%s", APP_VERSION, ANALYSIS_FRAMEWORK_VERSION, os.getpid(), os.getcwd(), removed)
+
+
+@app.get("/api/health", response_class=JSONResponse)
+async def health():
+    return {
+        "status": "ok", "app_version": APP_VERSION,
+        "analysis_framework_version": ANALYSIS_FRAMEWORK_VERSION,
+        "report_schema_version": REPORT_SCHEMA_VERSION,
+        "pid": os.getpid(), "working_directory": os.getcwd(),
+        "project_root": str(PROJECT_ROOT), "server_time": datetime.now().isoformat(timespec="seconds"),
+    }
+
+
+def _content_key(item: ScrapedItem) -> str:
+    """跨接口统一内容主键，避免同一 BV 因 URL 格式差异重复。"""
+    match = re.search(r"/(BV[0-9A-Za-z]+)", item.url or "", re.I)
+    if match:
+        return f"{item.platform.value}:bvid:{match.group(1).lower()}"
+    normalized_url = (item.url or "").split("?", 1)[0].rstrip("/").lower()
+    return f"{item.platform.value}:{normalized_url or (item.author + '|' + item.title).lower()}"
+
+
+def _dedupe_items(items: List[ScrapedItem]) -> List[ScrapedItem]:
+    unique = {}
+    for item in items:
+        key = _content_key(item)
+        if key not in unique:
+            unique[key] = item
+        else:
+            # 优先保留字段更完整的版本，同时合并话题命中等互动标记。
+            current = unique[key]
+            if len(item.content or "") > len(current.content or ""):
+                current.content = item.content
+            current.interactions.update({k: v for k, v in item.interactions.items() if v})
+            current.author_followers = max(current.author_followers, item.author_followers)
+            current.work_views = max(current.work_views, item.work_views)
+    return list(unique.values())
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -67,6 +127,8 @@ async def analyze(
         except Exception as e:
             print(f"[Main] {scraper.platform_name} tag搜索失败: {e}")
 
+    raw_tag_items = _dedupe_items(raw_tag_items)
+
     # 第一轮标注：仅识别官方号（严格匹配：mid精确/游戏名直等/官方+游戏名）
     official_items = []
     for item in raw_tag_items:
@@ -100,8 +162,8 @@ async def analyze(
         i for i in kol_suspected
         if i.interactions.get("topic_matched") or gn in (i.title + i.content).lower()
     ]
-    kol_all = kol_confirmed + kol_suspected
-    tag_player_items = [i for i in all_tag_items if i.publisher_type == PublisherType.PLAYER]
+    kol_all = _dedupe_items(kol_confirmed + kol_suspected)
+    tag_player_items = _dedupe_items([i for i in all_tag_items if i.publisher_type == PublisherType.PLAYER])
 
     # Phase 2: 关键词搜索玩家视角
     all_player_items: List[ScrapedItem] = []
@@ -121,7 +183,7 @@ async def analyze(
                 except Exception as e:
                     print(f"[Main] {scraper.platform_name} 关键词 '{kw}' 搜索失败: {e}")
 
-    all_player = tag_player_items + all_player_items
+    all_player = _dedupe_items(tag_player_items + all_player_items)
 
     # 关闭爬虫的网络连接
     for scraper in scrapers:
@@ -133,7 +195,8 @@ async def analyze(
                 pass
 
     # Phase 3: 分析
-    official_result = analyze_official(official_items)
+    official_items = _dedupe_items(official_items)
+    official_result = analyze_official(official_items, game_name=game_name)
     kol_result = analyze_kol(kol_all, official_items, kol_confirmed, kol_suspected)
     player_result = analyze_player(
         all_player,
@@ -159,8 +222,12 @@ async def analyze(
         "strategy": strategy_result,
     }
     temp_data_path = os.path.join(data_dir, f"{temp_id}.json")
-    with open(temp_data_path, "w", encoding="utf-8") as f:
-        json.dump(report_data, f, ensure_ascii=False, indent=2, default=str)
+    storage.cleanup_expired_temps()
+    storage.write_json(f"{temp_id}.json", report_data)
+
+    report_html = build_report_body(
+        game_name, phase_tag, official_result, kol_result, player_result, strategy_result, gen_time
+    )
 
     return {
         "report_id": report_id,
@@ -177,6 +244,10 @@ async def analyze(
             "player_count": len(all_player),
         },
         "data": report_data,
+        "report_html": report_html,
+        "app_version": APP_VERSION,
+        "analysis_framework_version": ANALYSIS_FRAMEWORK_VERSION,
+        "schema_version": REPORT_SCHEMA_VERSION,
     }
 
 
@@ -196,13 +267,14 @@ async def save_report(data: dict = Body(...)):
 
     # 保存 JSON
     json_path = os.path.join(data_dir, f"{report_id}.json")
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump({
+    storage.write_json(f"{report_id}.json", {
             "game_name": game_name,
             "phase_tag": phase_tag,
             "gen_time": gen_time,
+            "schema_version": REPORT_SCHEMA_VERSION,
+            "app_version": APP_VERSION,
             "report_data": report_data,
-        }, f, ensure_ascii=False, indent=2, default=str)
+        })
 
     # 生成完整 HTML 报告
     html_content = build_full_page(
@@ -215,13 +287,10 @@ async def save_report(data: dict = Body(...)):
         gen_time=gen_time,
     )
     html_path = os.path.join(data_dir, f"{report_id}.html")
-    with open(html_path, "w", encoding="utf-8") as f:
-        f.write(html_content)
+    storage.write_text(f"{report_id}.html", html_content)
 
     # 清理临时文件
-    temp_path = os.path.join(data_dir, f"{temp_id}.json")
-    if os.path.exists(temp_path):
-        os.remove(temp_path)
+    storage.delete_temp(temp_id)
 
     return {"report_id": report_id, "report_url": f"/report/{report_id}"}
 
@@ -237,20 +306,8 @@ async def view_report(report_id: str):
 
 @app.get("/api/reports", response_class=JSONResponse)
 async def list_reports():
-    reports = []
-    for f in os.listdir(data_dir):
-        if f.endswith(".json") and not f.startswith("temp_"):
-            path = os.path.join(data_dir, f)
-            with open(path, "r", encoding="utf-8") as fp:
-                data = json.load(fp)
-                reports.append({
-                    "report_id": f.replace(".json", ""),
-                    "game_name": data.get("game_name"),
-                    "phase_tag": data.get("phase_tag"),
-                    "gen_time": data.get("gen_time"),
-                })
-    reports.sort(key=lambda x: x.get("gen_time", ""), reverse=True)
-    return reports
+    storage.cleanup_expired_temps()
+    return storage.list_reports()
 
 
 async def _mock_analyze(game_name: str, phase_tag: str, platforms: str):
@@ -365,7 +422,7 @@ async def _mock_analyze(game_name: str, phase_tag: str, platforms: str):
 
     kol_all = kol_confirmed + kol_suspected
 
-    official_result = analyze_official(official_items)
+    official_result = analyze_official(official_items, game_name=game_name)
     kol_result = analyze_kol(kol_all, official_items, kol_confirmed, kol_suspected)
     player_result = analyze_player(
         players,
@@ -384,8 +441,11 @@ async def _mock_analyze(game_name: str, phase_tag: str, platforms: str):
         "player": player_result, "strategy": strategy_result,
     }
     temp_data_path = os.path.join(data_dir, f"{temp_id}.json")
-    with open(temp_data_path, "w", encoding="utf-8") as f:
-        json.dump(report_data, f, ensure_ascii=False, indent=2, default=str)
+    storage.write_json(f"{temp_id}.json", report_data)
+
+    report_html = build_report_body(
+        game_name, phase_tag, official_result, kol_result, player_result, strategy_result, gen_time
+    )
 
     return {
         "report_id": report_id, "temp_id": temp_id, "gen_time": gen_time,
@@ -398,7 +458,9 @@ async def _mock_analyze(game_name: str, phase_tag: str, platforms: str):
             "kol_total_count": len(kol_all),
             "player_count": len(players),
         },
-        "data": report_data,
+        "data": report_data, "report_html": report_html,
+        "app_version": APP_VERSION, "analysis_framework_version": ANALYSIS_FRAMEWORK_VERSION,
+        "schema_version": REPORT_SCHEMA_VERSION,
     }
 
 

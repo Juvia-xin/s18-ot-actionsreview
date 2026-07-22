@@ -111,13 +111,21 @@ class BilibiliScraper(BaseScraper):
         from config import parse_phase_tag
         keyword, topic_id, topic_name = parse_phase_tag(tag)
         items: List[ScrapedItem] = []
-        seen_urls: set = set()
+        seen_keys: set = set()
+
+        def item_key(item: ScrapedItem) -> str:
+            """同一 BV 链接可能带或不带尾部斜杠，统一按 BV 号去重。"""
+            match = re.search(r"/(BV[0-9A-Za-z]+)", item.url or "", re.I)
+            if match:
+                return f"bvid:{match.group(1).lower()}"
+            return (item.url or "").rstrip("/").lower()
 
         def add(items_list, source_label):
             added = 0
             for item in items_list:
-                if item.url not in seen_urls:
-                    seen_urls.add(item.url)
+                key = item_key(item)
+                if key and key not in seen_keys:
+                    seen_keys.add(key)
                     items.append(item)
                     added += 1
             if source_label and items_list:
